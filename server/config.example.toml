@@ -1,0 +1,22 @@
+# Replace these example Discord IDs before starting the server.
+guild_id = 100000000000000001
+bot_user_id = 100000000000000002
+# Text channels or forum parents in this guild. Use parent IDs, not thread IDs.
+channel_ids = [100000000000000003]
+humans = [100000000000000004]
+proxies = []
+# Effectively unlimited. Set a smaller number to limit consecutive proxy replies.
+bot_loop_cap = 2147483647
+
+[bridge]
+# Replace with the private interface used by this seat.
+listen = "192.0.2.1:8765"
+lease_secs = 600
+# Enable only with a dedicated consumer for new human messages.
+observe = false
+# Dedicated text channel outside channel_ids in the same guild. Omit for logs only.
+# ops_channel_id = 100000000000000005
+
+# [bridge.tls]
+# cert = "cert.pem"
+# key = "key.pem"

@@ -1,0 +1,28 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+config.json
+config.toml
+!config.example.json
+*.token
+bot_token
+key.pem
+
+# Runtime state
+queue.sqlite3*
+send_disabled
+*.jsonl
+heartbeat.json
+state.json
+reply_queue.json
+reply_outbox*.json
+*.lock
+!/Cargo.lock
+
+# Build artifacts
+/target/
+node_modules/
+__pycache__/
+.venv/
+dist/
