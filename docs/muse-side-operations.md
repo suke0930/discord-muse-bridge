@@ -18,8 +18,8 @@
 導入前に揃えるもの:
 
 - Discord の Bot アプリケーション（席ごとに1つ）。開発者ポータルで **Message Content Intent** を有効化し、Bot を対象サーバーへ招待する
-- Server 用ホスト（systemd のユーザーサービスが使える Linux x86_64）と、Muse の VM（Linux x86_64、永続ホーム、`/proc`・pidfd・Unix ドメインソケットが使えること）
-- **同一タグ**の `muse-bridge-server-linux-x86_64`、`muse-bridge-client-linux-x86_64`、`SHA256SUMS` の3点。空の `dist/` に置き、`(cd dist && sha256sum --check SHA256SUMS)` が両方 `OK` になってから `install -m755` で配置する（[取得と照合](release.md#取得と照合)）
+- Server 用ホストと Muse の VM はそれぞれ Linux x86_64 または arm64（aarch64）。Server 用ホストでは systemd のユーザーサービス、VM では永続ホーム、`/proc`・pidfd・Unix ドメインソケットが使えること
+- **同一タグ**の Server・Client 各2本と `SHA256SUMS` の計5点。空の `dist/` に置き、`(cd dist && sha256sum --check SHA256SUMS)` で4本すべてが `OK` になってから配置する（[取得と照合](release.md#取得と照合)）
 - 受け口チャット1つ、バックグラウンド実行の終了を同じチャットへ届ける機能、VM の外のランタイムへの定期実行の登録手段
 - 各種 ID（サーバー、Bot、チャンネル、人間、代理 Muse）は Discord の開発者モードでコピーして取得する
 
@@ -41,7 +41,9 @@
 
 ```sh
 server_seat="$HOME/.local/share/muse-server"
-install -Dm755 dist/muse-bridge-server-linux-x86_64 "$HOME/.local/bin/muse-bridge-server"
+arch=$(uname -m)
+if [ "$arch" = aarch64 ]; then arch=arm64; fi
+install -Dm755 "dist/muse-bridge-server-linux-$arch" "$HOME/.local/bin/muse-bridge-server"
 install -d -m 0700 "$server_seat" "$server_seat/data"
 mkdir -p "$HOME/.config/systemd/user"
 ```
@@ -124,7 +126,9 @@ journalctl --user -u muse-bridge-server.service -n 30
 
 ```sh
 client_seat="$HOME/.local/share/muse-client"
-install -Dm755 dist/muse-bridge-client-linux-x86_64 "$HOME/.local/bin/muse-bridge-client"
+arch=$(uname -m)
+if [ "$arch" = aarch64 ]; then arch=arm64; fi
+install -Dm755 "dist/muse-bridge-client-linux-$arch" "$HOME/.local/bin/muse-bridge-client"
 install -d -m 0700 "$client_seat"
 ```
 

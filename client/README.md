@@ -4,7 +4,7 @@
 
 ## 席を用意する
 
-1. [Server と同じタグの配布物を照合](../docs/release.md#取得と照合)し、`muse-bridge-client` の名前で PATH の通った場所に配置する。
+1. [Server と同じタグの配布物を照合](../docs/release.md#取得と照合)し、Muse の VM の CPU に合う Linux x86_64 版または arm64（aarch64）版を `muse-bridge-client` の名前で PATH の通った場所に配置する。
 2. ホーム配下に席専用のディレクトリを権限 `0700` で作り、`config.example.toml` を `config.toml` としてコピーする。`endpoint` は [Server](../server/README.md) の待受先に合わせる。
 3. 同じディレクトリの `.env`（所有者本人、権限 `0600`）に Server と共通の `BRIDGE_SECRET` を設定する。`run` は環境変数を優先する。Client に Discord トークンは不要。フックに秘密を渡さない。
 4. `muse-bridge-client --config /path/to/seat/config.toml ensure` で常駐プロセスを起動する。CLI は設定と同じ場所の `run/muse.sock` に接続する。同一 UID のプロセスは本文と返信権限を取得できるため、同じ OS ユーザーを信頼できる範囲で使う。

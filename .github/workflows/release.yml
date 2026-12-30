@@ -1,4 +1,4 @@
-name: Linux x86_64 配布候補
+name: Linux x86_64 / arm64 配布候補
 
 on:
   push:
@@ -12,10 +12,28 @@ concurrency: release-${{ github.ref }}
 jobs:
   build:
     if: github.event.created && !github.event.deleted
-    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+            machine: x86_64
+            platform: linux/amd64
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            machine: aarch64
+            platform: linux/arm64
+    runs-on: ${{ matrix.runner }}
+    env:
+      ARCH: ${{ matrix.arch }}
+      PLATFORM: ${{ matrix.platform }}
     steps:
       - name: タグ形式を確認
         run: '[[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+      - name: ランナーと Rust ホストのアーキテクチャを確認
+        run: |
+          test "$(uname -m)" = "${{ matrix.machine }}"
+          rustc -vV | grep -Fx 'host: ${{ matrix.machine }}-unknown-linux-gnu'
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -25,24 +43,25 @@ jobs:
           cargo build --workspace --release --locked
           mkdir dist
           for name in muse-bridge-server muse-bridge-client; do
-            install -m755 "target/release/$name" "dist/$name-linux-x86_64"
+            install -m755 "target/release/$name" "dist/$name-linux-$ARCH"
           done
-          (cd dist && sha256sum muse-bridge-*-linux-x86_64 > SHA256SUMS)
+          (cd dist && sha256sum muse-bridge-{server,client}-linux-"$ARCH" > "SHA256SUMS-$ARCH")
       - name: 配布用 Server と Docker 内の実行ファイルを照合
         run: |
-          image="muse-bridge-server:$GITHUB_SHA"
-          docker build --platform linux/amd64 -f server/Dockerfile -t "$image" dist
+          image="muse-bridge-server:$GITHUB_SHA-$ARCH"
+          docker build --platform "$PLATFORM" --build-arg BINARY_ARCH="$ARCH" -f server/Dockerfile -t "$image" dist
+          test "$(docker image inspect -f '{{.Os}}/{{.Architecture}}' "$image")" = "$PLATFORM"
           test "$(docker image inspect -f '{{.Config.User}}' "$image")" = 65532:65532
           cid=$(docker create --network none --read-only "$image")
           trap 'docker rm -f "$cid" >/dev/null' EXIT
           docker cp "$cid:/usr/local/bin/muse-bridge-server" "$RUNNER_TEMP/server"
-          cmp "$RUNNER_TEMP/server" dist/muse-bridge-server-linux-x86_64
+          cmp "$RUNNER_TEMP/server" "dist/muse-bridge-server-linux-$ARCH"
           docker start "$cid"
           test "$(docker wait "$cid")" = 1
           docker logs "$cid" 2>&1 | grep -Fx 'Error: missing DISCORD_TOKEN'
       - uses: actions/upload-artifact@v4
         with:
-          name: linux-x86_64
+          name: linux-${{ matrix.arch }}
           path: dist/
           if-no-files-found: error
           retention-days: 1
@@ -55,8 +74,12 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: linux-x86_64
-      - run: sha256sum --check SHA256SUMS
+          pattern: linux-*
+          merge-multiple: true
+      - name: 4バイナリのチェックサムを生成し、ビルド時の値と照合
+        run: |
+          sha256sum muse-bridge-{server,client}-linux-x86_64 muse-bridge-{server,client}-linux-arm64 > SHA256SUMS
+          cat SHA256SUMS-x86_64 SHA256SUMS-arm64 | cmp - SHA256SUMS
       - name: 既存リリースを変更せず下書きを作成
         env:
           GH_TOKEN: ${{ github.token }}
@@ -70,5 +93,5 @@ jobs:
             exit 1
           fi
           gh release create "$tag" --verify-tag --draft --title "$tag" \
-            --notes "Linux x86_64 ($GITHUB_SHA)" \
-            muse-bridge-server-linux-x86_64 muse-bridge-client-linux-x86_64 SHA256SUMS
+            --notes "Linux x86_64 / arm64 ($GITHUB_SHA)" \
+            muse-bridge-{server,client}-linux-{x86_64,arm64} SHA256SUMS

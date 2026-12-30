@@ -2,6 +2,8 @@
 
 Rust 製の `muse-bridge-server` が Discord の投稿を受信・分類し、席ごとの SQLite に保存する。[Client](../client/README.md) からの認証済み WebSocket 接続を1つ受け付ける。初回の配置と送信開始は [Muse 側運用ガイド](../docs/muse-side-operations.md) に従う。
 
+[配布物を照合](../docs/release.md#取得と照合)し、Server ホストの CPU に合う Linux x86_64 版または arm64（aarch64）版を `muse-bridge-server` の名前で配置する。
+
 ## ローカル検証
 
 リポジトリのルートで実行する。テストは一時 DB と模擬 HTTP 応答を使う。Discord トークンは不要。
