@@ -139,6 +139,14 @@ endpoint = "ws://192.0.2.1:8765"
 ```
 
 3. 通信経路を用意する。直結できない席は CONNECT プロキシを使う: `run` の環境に `ws://` 用は `HTTP_PROXY`、`wss://` 用は `HTTPS_PROXY`（形式は `http://host:port`、認証情報付き URL は不可）、除外は `NO_PROXY`、独自 CA は `SSL_CERT_FILE`。小文字の環境変数が優先される。`wss://` は証明書とホスト名を検証し、失敗時も平文へ降格しない。認証付き中継が要る席は [daemon.md](daemon.md) の「席ごとの通信経路」に従い、中継の復旧手順まで用意する。**定期実行の環境にも同じプロキシ・CA 設定が要る**
+Hatch の VM ではこの指定が必須になる。シェルにあらかじめ入っている `HTTP_PROXY`（一般出口プロキシ `hatch-egress-proxy:3128`）では tailnet 上の Server に届かず、`ensure` 後も `status` が `disconnected` のままになる。Client の実行環境と定期実行の環境の両方で、tailnet プロキシを指定すること。
+
+```sh
+HTTP_PROXY=http://hatch-egress-proxy:3130
+http_proxy=http://hatch-egress-proxy:3130
+```
+
+`NO_PROXY` に Server の IP を足しても、VM から tailnet への直接経路がないため接続できない。
 4. 初回確認（正常時の出力例つき）:
 
 ```sh
@@ -323,7 +331,7 @@ Server は VM が停止したままでも、認証済み WS 不在180秒（`clie
 
 | 症状 | 見るところ |
 |---|---|
-| `error:disconnected` | Client は生きているが Server 未接続。中継・プロキシの生存、Server の生存、`BRIDGE_SECRET` の両側一致 |
+| `error:disconnected` | Client は生きているが Server 未接続。中継・プロキシの生存と向き先、Server の生存、`BRIDGE_SECRET` の両側一致。Hatch の VM では §2.2 の tailnet プロキシ指定も確認する |
 | `error:gateway_unavailable` | Server は生きているが Discord 同期ができていない。トークン、Message Content Intent、チャンネル権限、Discord 側の障害。**空キューと判断しない** |
 | `head:leased` のまま進まない | 処理中の受け口が止まっている可能性。リース期限（標準600秒）後に再取得され nonce が変わる。再取得前に慌てて投入しない |
 | `unknown_count` が 0 でない | `unknown_items` の元投稿 ID ごとに `status <ID>` と Discord 側を照合する。20件あれば `status --before <末尾のID>` で続きを取得する。件数は返信と各リアクションを別々に数える。確認後も記録は残る。再投入しない |
