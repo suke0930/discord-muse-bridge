@@ -125,8 +125,22 @@ async fn write(stream: &mut UnixStream, value: Value) -> Result<()> {
     Ok(())
 }
 
-fn limit(cmd: &str) -> Duration {
-    Duration::from_secs(if cmd == "wait" { 3600 } else { 90 })
+pub fn wait_timeout(secs: Option<i64>) -> Result<Duration> {
+    let secs = secs.unwrap_or(3600);
+    ensure!(
+        (60..=86400).contains(&secs),
+        "wait_timeout_secs must be in 60..=86400 seconds"
+    );
+    Ok(Duration::from_secs(secs as u64))
+}
+
+fn limit(cmd: &str, data: &Value) -> Result<Duration> {
+    if cmd == "wait" {
+        // Both ends use the same deadline length. Older callers send null.
+        wait_timeout(Option::<i64>::deserialize(data)?)
+    } else {
+        Ok(Duration::from_secs(90))
+    }
 }
 
 async fn handle(mut stream: UnixStream, tx: mpsc::Sender<Call>) -> Result<()> {
@@ -139,7 +153,7 @@ async fn handle(mut stream: UnixStream, tx: mpsc::Sender<Call>) -> Result<()> {
     let (reply, rx) = oneshot::channel();
     let result = tokio::select! {
         _ = stream.read_u8() => return Ok(()),
-        result = timeout(limit(&cmd), async move {
+        result = timeout(limit(&cmd, &data)?, async move {
             tx.send(Call {cmd, data, reply}).await.map_err(|_| anyhow!("IPC unavailable"))?;
             Ok::<_, anyhow::Error>(rx.await?)
         }) => result,
@@ -162,6 +176,7 @@ pub async fn ping(stream: &mut UnixStream) -> Result<()> {
 }
 
 pub async fn request(dir: &Path, cmd: &str, data: Value) -> Result<Value> {
+    let deadline = limit(cmd, &data)?;
     let run = checked_run(&dir.join("run"))?;
     let exchange = async {
         let mut stream = timeout(IO_LIMIT, UnixStream::connect(socket_path(dir, &run))).await??;
@@ -174,7 +189,7 @@ pub async fn request(dir: &Path, cmd: &str, data: Value) -> Result<Value> {
         // Keep the write half open: EOF cancels the pending call on the server.
         read(&mut stream).await
     };
-    match timeout(limit(cmd), exchange).await {
+    match timeout(deadline, exchange).await {
         Err(_) if cmd == "wait" => Ok(json!({"timeout": true})),
         other => other?,
     }
@@ -184,6 +199,18 @@ pub async fn request(dir: &Path, cmd: &str, data: Value) -> Result<Value> {
 mod tests {
     use super::*;
     use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn wait_deadline_defaults_and_honors_configured_seconds() {
+        assert_eq!(limit("wait", &Value::Null).unwrap().as_secs(), 3600);
+        for secs in [60, 7200, 86400] {
+            assert_eq!(limit("wait", &json!(secs)).unwrap().as_secs(), secs);
+        }
+        for secs in [-1, 0, 59, 86401] {
+            assert!(limit("wait", &json!(secs)).is_err());
+        }
+        assert_eq!(limit("check", &Value::Null).unwrap().as_secs(), 90);
+    }
 
     #[tokio::test]
     async fn rejects_oversize_and_redacts_invalid_json() {

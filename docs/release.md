@@ -17,6 +17,10 @@
 
 4本すべてが `OK` になったら、Server ホストと Muse の VM でそれぞれ `uname -m` を確認し、表から対応するバイナリを選ぶ。[Muse 側運用ガイド](muse-side-operations.md) に従って `install -m755` で配置する。動的リンクのため、対象環境で起動、CA、プロキシ、再接続を確認する。同じタグの[第三者クレートのライセンス一覧](../THIRD_PARTY_NOTICES.md)も参照する。リンク状況の確認対象は x86_64 版。
 
+## v1.0.1 への更新
+
+Client の `wait_timeout_secs` は省略できる。既存の設定では従来どおり3600秒でタイムアウトする。変更する場合は[更新手順](#更新と切り戻し)に従い、常駐 `run` と CLI を両方更新してから [Client の設定](../client/README.md#wait-のタイムアウト)に追加する。v1.0.0 に戻す場合は、旧 Client が未知のキーを拒否するため、起動前に `wait_timeout_secs` を削除する。
+
 ## v1.0.0 の検証範囲
 
 以下は自動復旧・通知機能（7c）の実機試験結果。arm64 での実機試験は含まない。ここでの番号は試験ケースを示す。運用ガイドの復旧段階とは区別する。
@@ -50,12 +54,12 @@ R7 と R3 の投稿には登録した代理 Bot のメンションを使用し�
 
 ```sh
 # x86_64
-docker build --platform linux/amd64 --build-arg BINARY_ARCH=x86_64 -f server/Dockerfile -t muse-bridge-server:v1.0.0 dist
+docker build --platform linux/amd64 --build-arg BINARY_ARCH=x86_64 -f server/Dockerfile -t muse-bridge-server:v1.0.1 dist
 ```
 
 ```sh
 # arm64（aarch64）
-docker build --platform linux/arm64 --build-arg BINARY_ARCH=arm64 -f server/Dockerfile -t muse-bridge-server:v1.0.0 dist
+docker build --platform linux/arm64 --build-arg BINARY_ARCH=arm64 -f server/Dockerfile -t muse-bridge-server:v1.0.1 dist
 ```
 
 以下は UID を変換しない Linux Docker の例。席専用の非 root ユーザーで、`SEAT` に席ディレクトリの絶対パス、`TAILNET_IP` にホストの Tailscale IPv4 アドレスを設定する。`config.toml` と `.env` は [Server の手順](../server/README.md) に従い、コンテナ内の `listen` は `0.0.0.0:8765` にする。ホストの公開先は指定 IP に限定し、同一 Docker ネットワークからの接続も制限する。信頼できる閉域以外では TLS を有効にする。
@@ -72,7 +76,7 @@ chmod 600 "$SEAT/.env"
 docker run --rm --read-only --user "$(id -u):$(id -g)" \
   --mount "type=bind,src=$SEAT,dst=/seat,readonly" \
   --mount "type=bind,src=$SEAT/data,dst=/seat/data" \
-  -p "$TAILNET_IP:8765:8765" muse-bridge-server:v1.0.0
+  -p "$TAILNET_IP:8765:8765" muse-bridge-server:v1.0.1
 ```
 
 イメージの既定 UID/GID は `65532:65532`。上の例では `.env` と `data/` の所有者に合わせる。外部の `data/` に SQLite と `send_disabled` が残る。席ごとにディレクトリを分け、同じ席で旧版と新版を同時に起動しない。

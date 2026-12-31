@@ -84,7 +84,11 @@ pub async fn ensure(config: &Path) -> Result<Value> {
     let run = ipc::open_run(&dir)?;
     let socket = ipc::socket_path(&dir, &run);
     let action = match run.try_lock() {
-        Ok(()) => "started",
+        Ok(()) => {
+            // The child starts with stderr redirected to /dev/null.
+            crate::load_config(&config)?;
+            "started"
+        }
         Err(TryLockError::Error(e)) => return Err(e.into()),
         Err(TryLockError::WouldBlock) => {
             let (mut stream, pid) = peer(&socket).await?;

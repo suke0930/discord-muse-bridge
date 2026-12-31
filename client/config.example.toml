@@ -1,2 +1,4 @@
 # Use the name on the server certificate. Use ws:// only on a trusted private link.
 endpoint = "wss://bridge.example.org:8765"
+# Optional wait timeout in seconds (60–86400). Applies to the next wait.
+# wait_timeout_secs = 3600

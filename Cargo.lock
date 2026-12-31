@@ -795,7 +795,7 @@ dependencies = [
 
 [[package]]
 name = "muse-bridge-client"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "anyhow",
  "dotenvy",
@@ -815,7 +815,7 @@ dependencies = [
 
 [[package]]
 name = "muse-bridge-server"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "anyhow",
  "dotenvy",

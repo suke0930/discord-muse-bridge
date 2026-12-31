@@ -18,11 +18,18 @@ use std::{
 #[serde(deny_unknown_fields)]
 struct Config {
     endpoint: String,
+    wait_timeout_secs: Option<i64>,
+}
+
+fn load_config(path: &Path) -> Result<Config> {
+    let config: Config =
+        toml::from_str(&fs::read_to_string(path)?).map_err(|_| anyhow!("invalid client config"))?;
+    ipc::wait_timeout(config.wait_timeout_secs)?;
+    Ok(config)
 }
 
 fn settings(path: &Path, override_key: Option<String>) -> Result<(String, String)> {
-    let config: Config =
-        toml::from_str(&fs::read_to_string(path)?).map_err(|_| anyhow!("invalid client config"))?;
+    let config = load_config(path)?;
     let key = match override_key {
         Some(value) => value,
         None => secret(path.parent().context("invalid config path")?)?,
@@ -202,7 +209,8 @@ async fn main() -> Result<ExitCode> {
             };
             ipc::request(dir, cmd, data).await?
         }
-        "wait" | "read" | "check" | "monitor" | "observe" | "status" => {
+        "wait" => ipc::request(dir, cmd, json!(load_config(path)?.wait_timeout_secs)).await?,
+        "read" | "check" | "monitor" | "observe" | "status" => {
             ipc::request(dir, cmd, Value::Null).await?
         }
         _ => bail!("unknown command"),
@@ -218,4 +226,30 @@ async fn main() -> Result<ExitCode> {
     } else {
         ExitCode::SUCCESS
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wait_timeout_from_seat_config() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        let endpoint = "endpoint = 'wss://bridge.example.org'\n";
+        for (setting, expected) in [("", 3600), ("wait_timeout_secs = 43200", 43200)] {
+            fs::write(&path, format!("{endpoint}{setting}")).unwrap();
+            let config = load_config(&path).unwrap();
+            assert_eq!(
+                ipc::wait_timeout(config.wait_timeout_secs)
+                    .unwrap()
+                    .as_secs(),
+                expected
+            );
+        }
+        for value in ["59", "86401", "60.5", "'3600'"] {
+            fs::write(&path, format!("{endpoint}wait_timeout_secs = {value}")).unwrap();
+            assert!(load_config(&path).is_err());
+        }
+    }
 }

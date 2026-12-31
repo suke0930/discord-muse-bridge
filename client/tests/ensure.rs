@@ -63,6 +63,32 @@ impl Drop for Run {
 }
 
 #[test]
+fn invalid_wait_timeout_reports_range_before_startup() {
+    let dir = tempfile::tempdir().unwrap();
+    for secs in [-1, 0, 59, 86401] {
+        fs::write(
+            dir.path().join("config.toml"),
+            format!("endpoint = 'wss://bridge.example.org'\nwait_timeout_secs = {secs}"),
+        )
+        .unwrap();
+        for cmd in ["run", "ensure", "wait"] {
+            let output = Command::new(env!("CARGO_BIN_EXE_muse-bridge-client"))
+                .env_clear()
+                .current_dir(dir.path())
+                .args(["--config", "config.toml", cmd])
+                .output()
+                .unwrap();
+            assert_eq!(output.status.code(), Some(1));
+            let error = String::from_utf8_lossy(&output.stderr);
+            assert!(
+                error.contains("wait_timeout_secs") && error.contains("60..=86400"),
+                "{cmd}: {error}"
+            );
+        }
+    }
+}
+
+#[test]
 fn concurrent_start_disconnected_hang_and_stale_socket() {
     exercise_recovery(seat("short-"));
 }
